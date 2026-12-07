@@ -47,17 +47,17 @@ export const auth = betterAuth({
       isPlaceholder: { type: "boolean", required: false, defaultValue: false, input: false, returned: false },
     },
     // Runs before creating a user, linking an account and on every repeat
-    // sign-in. Trusting a provider for account linking makes Better Auth skip
-    // its own email_verified check, so it is enforced here.
+    // sign-in. Better Auth's own email_verified check only covers linking.
     validateUserInfo: ({ user }) => {
       if (user.emailVerified !== true) return { error: "email_not_verified" };
     },
   },
   account: {
     accountLinking: {
+      // Existing users are matched to their Authentik login by email. Authentik
+      // is deliberately not a "trusted provider": linking then requires a
+      // verified email on both sides.
       enabled: true,
-      // Existing users are matched to their Authentik login by email.
-      trustedProviders: ["authentik"],
     },
   },
   session: {
@@ -91,7 +91,15 @@ export const auth = betterAuth({
     }),
   },
   // Endpoints the app has no use for.
-  disabledPaths: ["/update-user", "/link-social", "/unlink-account"],
+  disabledPaths: [
+    "/update-user",
+    "/link-social",
+    "/unlink-account",
+    // These hand out or use the stored Authentik tokens.
+    "/get-access-token",
+    "/refresh-token",
+    "/account-info",
+  ],
   // Failed sign-ins land on the login page with ?error=<code>.
   onAPIError: { errorURL: "/login" },
   plugins: [
