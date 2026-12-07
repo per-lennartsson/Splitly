@@ -2,14 +2,16 @@ name: splitly
 
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    # Built on the host with docker-compose.build.yml (see docs/deploy.md).
+    image: splitly-app:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      NEXTAUTH_URL: ${NEXTAUTH_URL}
-      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      AUTHENTIK_ISSUER: ${AUTHENTIK_ISSUER}
+      AUTHENTIK_CLIENT_ID: ${AUTHENTIK_CLIENT_ID}
+      AUTHENTIK_CLIENT_SECRET: ${AUTHENTIK_CLIENT_SECRET}
       NODE_ENV: production
     ports:
       - "${APP_PORT:-3000}:3000"
