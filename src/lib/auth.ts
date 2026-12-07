@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins";
+import { HOST_COOKIE_PREFIX, usesHostCookies } from "@/lib/auth-cookie";
 import { prisma } from "@/lib/prisma";
 import { LOCALE_COOKIE, preferredLocale } from "@/lib/i18n/preferred-locale";
 
@@ -31,6 +32,12 @@ export const auth = betterAuth({
     database: { generateId: false },
     // Behind Cloudflare Tunnel; used to key rate limiting per visitor.
     ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    // __Host- cookies over https. useSecureCookies only controls the "__Secure-"
+    // name prefix Better Auth would put in front of ours (which would cancel
+    // __Host-); the cookies stay Secure through defaultCookieAttributes.
+    ...(usesHostCookies()
+      ? { useSecureCookies: false, cookiePrefix: HOST_COOKIE_PREFIX, defaultCookieAttributes: { secure: true } }
+      : {}),
   },
   user: {
     additionalFields: {
