@@ -14,7 +14,9 @@ services:
       AUTHENTIK_CLIENT_SECRET: ${AUTHENTIK_CLIENT_SECRET}
       NODE_ENV: production
     ports:
-      - "${APP_PORT:-3000}:3000"
+      # Loopback only by default. Set APP_BIND to the host's LAN IP when the
+      # reverse proxy/tunnel runs elsewhere (see docs/deploy.md).
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     networks:
       - postgres
 

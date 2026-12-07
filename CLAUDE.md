@@ -67,9 +67,12 @@ Editing or pausing a `RecurringExpense` template only affects future generation/
 ### Authentication: Better Auth + Authentik (OIDC)
 
 - There are no passwords in this app. `src/lib/auth.ts` configures Better Auth with a single `genericOAuth` provider, `authentik` (the id is part of the registered redirect URI, `/api/auth/callback/authentik`). Sessions are database rows (`sessions`); `accounts` links a user to their Authentik subject; users are matched to existing rows by email.
-- Server code calls `getSession()` from `src/lib/session.ts` (returns `{ user: { id, email, name, locale } }` or null). `src/middleware.ts` only checks that a session cookie *exists* and redirects page requests to `/login?next=...`; it is not a security boundary. Every protected page and API route must call `getSession()` itself.
+- Server code calls `getSession()` from `src/lib/session.ts` (returns `{ user: { id, email, name, locale } }` or null). For pages, `src/middleware.ts` only checks that a session cookie *exists* and redirects to `/login?next=...` (built from `BETTER_AUTH_URL`); that is not a security boundary. Every protected page and API route must call `getSession()` itself.
+- CSRF: `src/middleware.ts` refuses (403) every non-GET/HEAD/OPTIONS request to `/api/*` except `/api/auth/*` unless it comes from the exact origin of `BETTER_AUTH_URL` (sibling subdomains are same-site, so `SameSite=Lax` is not enough). Keep the matcher covering all of `/api`, and never change state in a GET handler.
+- Over https the auth cookies are `__Host-` prefixed (`src/lib/auth-cookie.ts`, shared with the middleware); over http they keep Better Auth's default names.
+- `docker/entrypoint.sh` refuses to start with missing auth configuration.
 - Client code uses `authClient` (`src/lib/auth-client.ts`); start a login with `signInWithAuthentik(next, locale)`, passing `next` through `safeNextPath`.
-- Rules enforced in `src/lib/auth.ts`, keep them: an unverified Authentik email is refused everywhere (`user.validateUserInfo`, needed because a trusted provider skips Better Auth's own check); guests (`isPlaceholder`) can never get a session or linked account; `locale` and `isPlaceholder` are `input: false`.
+- Rules enforced in `src/lib/auth.ts`, keep them: an unverified Authentik email is refused everywhere (`user.validateUserInfo`; Authentik is not a `trustedProviders` entry, so Better Auth also checks it when linking); guests (`isPlaceholder`) can never get a session or linked account; `locale` and `isPlaceholder` are `input: false`.
 - `users.password_hash` is a nullable leftover from the old password login, kept for rollback. Nothing reads it.
 
 ### Session carries `locale`; household carries `currency`
@@ -81,7 +84,7 @@ Editing or pausing a `RecurringExpense` template only affects future generation/
 
 ### Household access control
 
-`src/lib/household-access.ts` (`requireMembership`, `requireAdmin`) is the single gate every `/api/households/[id]/...` route calls before touching data — membership is `HouseholdMember` with `leftAt: null`; roles are `ADMIN`/`MEMBER`. There's no middleware-level authorization for these routes at all (`src/middleware.ts` doesn't match `/api`) — each route handler must call `getSession()` and then `requireMembership`/`requireAdmin` itself.
+`src/lib/household-access.ts` (`requireMembership`, `requireAdmin`) is the single gate every `/api/households/[id]/...` route calls before touching data — membership is `HouseholdMember` with `leftAt: null`; roles are `ADMIN`/`MEMBER`. There's no middleware-level authorization for these routes at all (`src/middleware.ts` only checks the request origin on `/api`) — each route handler must call `getSession()` and then `requireMembership`/`requireAdmin` itself.
 
 ### Business-rule validation lives in `*-service.ts` files, not routes or the DB
 
