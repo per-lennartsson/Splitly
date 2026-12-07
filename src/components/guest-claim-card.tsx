@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/lib/i18n/translations";
 import { usePreAuthLocale } from "@/lib/i18n/use-locale";
 import { t } from "@/lib/i18n/t";
+import { signInWithAuthentik } from "@/lib/auth-client";
 
 export function GuestClaimCard({
   token,
@@ -23,8 +24,24 @@ export function GuestClaimCard({
   const locale = sessionUser?.locale ?? preAuthLocale;
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
 
-  const next = encodeURIComponent(`/claim/${token}`);
+  // Coming back from Authentik with the browser's back button restores this page as it was.
+  useEffect(() => {
+    const reset = () => setRedirecting(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  async function handleSignIn() {
+    setRedirecting(true);
+    setError(null);
+    const { error: signInError } = await signInWithAuthentik(`/claim/${token}`, locale);
+    if (signInError) {
+      setRedirecting(false);
+      setError(t(locale, "auth.error.startFailed"));
+    }
+  }
 
   async function handleClaim() {
     setClaiming(true);
@@ -77,15 +94,10 @@ export function GuestClaimCard({
                 </>
               ) : (
                 <>
-                  <Link
-                    href={`/signup?next=${next}&name=${encodeURIComponent(preview.guestName)}`}
-                    className="btn-primary block w-full text-center"
-                  >
-                    {t(locale, "guestClaim.signupButton")}
-                  </Link>
-                  <Link href={`/login?next=${next}`} className="btn-secondary block w-full text-center">
-                    {t(locale, "guestClaim.loginButton")}
-                  </Link>
+                  <button onClick={handleSignIn} disabled={redirecting} className="btn-primary w-full">
+                    {redirecting ? t(locale, "auth.login.submitting") : t(locale, "guestClaim.signInButton")}
+                  </button>
+                  <p className="text-center text-xs text-slate-400">{t(locale, "guestClaim.signInHint")}</p>
                 </>
               )}
             </>

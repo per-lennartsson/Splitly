@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
+vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 
 import { POST as createHousehold } from "@/app/api/households/route";
 import { POST as joinHousehold } from "@/app/api/households/join/route";
@@ -180,8 +180,8 @@ describe("Guest claim: converting a guest into a real account", () => {
 
     const token = await issueLink(alice, householdId, samId);
 
-    const { getServerSession } = await import("next-auth");
-    vi.mocked(getServerSession).mockResolvedValueOnce(null);
+    const { getSession } = await import("@/lib/session");
+    vi.mocked(getSession).mockResolvedValueOnce(null);
     const loggedOut = await claim(jsonRequest(`http://test/api/claim/${token}`, "POST"), paramsOf({ token }));
     expect(loggedOut.status).toBe(401);
 

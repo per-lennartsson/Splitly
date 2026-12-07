@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import Link from "next/link";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ExpenseForm } from "@/components/expense-form";
 import { t } from "@/lib/i18n/t";
@@ -13,7 +12,7 @@ export default async function EditExpensePage({
   params: Promise<{ id: string; expenseId: string }>;
 }) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) redirect("/login");
 
   const household = await prisma.household.findFirst({

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import type { Locale } from "@/lib/i18n/translations";
 import { t, tPlural } from "@/lib/i18n/t";
 import type { CurrencyCode } from "@/lib/currency";
@@ -63,6 +63,12 @@ export function HouseholdSwitcher({
   const [joinOpen, setJoinOpen] = useState(false);
   const [joining, setJoining] = useState(false);
 
+  async function handleLogout() {
+    await authClient.signOut();
+    // Full navigation so no signed-in page survives in the router cache.
+    window.location.assign("/login");
+  }
+
   const recurring = households.filter((h) => h.householdType === "RECURRING");
   const event = households.filter((h) => h.householdType === "EVENT");
 
@@ -100,7 +106,7 @@ export function HouseholdSwitcher({
           <Link href="/account" className="text-sm text-slate-500 hover:text-slate-700">
             {t(locale, "account.title")}
           </Link>
-          <button onClick={() => signOut({ callbackUrl: "/login" })} className="btn-secondary">
+          <button onClick={handleLogout} className="btn-secondary">
             {t(locale, "households.logout")}
           </button>
         </div>

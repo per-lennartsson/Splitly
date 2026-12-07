@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { LOCALE_OPTIONS, type Locale } from "@/lib/i18n/translations";
 import { t } from "@/lib/i18n/t";
 
 export function AccountSettings({ locale }: { locale: Locale }) {
   const router = useRouter();
-  const { update } = useSession();
+  const { refetch } = authClient.useSession();
   const [selected, setSelected] = useState<Locale>(locale);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -22,7 +22,8 @@ export function AccountSettings({ locale }: { locale: Locale }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ locale: selected }),
     });
-    await update({ locale: selected });
+    // Re-read the session so client components pick up the new language now.
+    await refetch();
     setSaving(false);
     setSaved(true);
     router.refresh();

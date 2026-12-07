@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError, requireMembership } from "@/lib/household-access";
 import { recurringInputSchema } from "@/lib/recurring-schema";
@@ -13,7 +12,7 @@ export async function PATCH(
   { params: paramsPromise }: { params: Promise<{ id: string; recurringId: string }> }
 ) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -122,7 +121,7 @@ export async function DELETE(
   { params: paramsPromise }: { params: Promise<{ id: string; recurringId: string }> }
 ) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

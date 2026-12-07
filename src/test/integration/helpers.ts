@@ -1,5 +1,4 @@
 import { randomUUID } from "crypto";
-import bcrypt from "bcryptjs";
 import { vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 
@@ -15,13 +14,12 @@ export interface TestSessionUser {
   email: string;
 }
 
-/** Points next-auth's mocked getServerSession at the given user for the current test. */
+/** Points the mocked getSession (src/lib/session.ts) at the given user for the current test. */
 export async function mockSessionAs(user: TestSessionUser) {
-  const { getServerSession } = await import("next-auth");
-  vi.mocked(getServerSession).mockResolvedValue({
+  const { getSession } = await import("@/lib/session");
+  vi.mocked(getSession).mockResolvedValue({
     user: { id: user.id, name: user.name, email: user.email, locale: "en" },
-    expires: new Date(Date.now() + 86_400_000).toISOString(),
-  } as never);
+  });
 }
 
 /** Builds a Request suitable for passing directly to a route handler. */
@@ -35,11 +33,9 @@ export function jsonRequest(url: string, method: string, body?: unknown): Reques
 
 /** Creates a real, loggable-in test user tagged with the test email domain. */
 export async function createTestUser(overrides?: { name?: string }): Promise<TestSessionUser> {
-  const passwordHash = await bcrypt.hash("integration-test-password", 4);
   const user = await prisma.user.create({
     data: {
       email: `it-${randomUUID()}@${TEST_EMAIL_DOMAIN}`,
-      passwordHash,
       name: overrides?.name ?? "Test User",
     },
   });

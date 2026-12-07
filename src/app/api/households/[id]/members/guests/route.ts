@@ -1,9 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError, requireAdmin } from "@/lib/household-access";
 
@@ -13,7 +11,7 @@ const createGuestSchema = z.object({
 
 export async function POST(req: Request, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
@@ -34,15 +32,12 @@ export async function POST(req: Request, { params: paramsPromise }: { params: Pr
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  // Guests never log in: a random, never-revealed password hash is a belt-and-suspenders
-  // backup to the isPlaceholder check in src/lib/auth.ts's authorize() callback.
-  const passwordHash = await bcrypt.hash(randomUUID(), 12);
-
+  // Guests never log in: the address is undeliverable, email_verified stays false
+  // (so no login can be linked to it) and src/lib/auth.ts refuses isPlaceholder users.
   const member = await prisma.$transaction(async (tx) => {
     const guestUser = await tx.user.create({
       data: {
         email: `guest-${randomUUID()}@splitly.invalid`,
-        passwordHash,
         name: parsed.data.name,
         isPlaceholder: true,
       },

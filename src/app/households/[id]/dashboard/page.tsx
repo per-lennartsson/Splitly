@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import Link from "next/link";
 import clsx from "clsx";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getExpenseSettlementBadges, getHouseholdBalances } from "@/lib/household-balances";
 import { ensureRecurringGenerated } from "@/lib/recurring-generator";
@@ -26,7 +25,7 @@ const PROGRESS_CLASSES: Record<string, string> = {
 
 export default async function DashboardPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) redirect("/login");
   const locale = session.user.locale;
 

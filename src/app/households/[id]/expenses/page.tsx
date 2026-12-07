@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { ExpenseList, type ExpenseVM } from "@/components/expense-list";
 import { getProjectedExpenses } from "@/lib/projected-expenses";
@@ -18,7 +17,7 @@ export default async function ExpensesPage({
   searchParams: Promise<{ y?: string; m?: string }>;
 }) {
   const [params, searchParams] = await Promise.all([paramsPromise, searchParamsPromise]);
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) redirect("/login");
 
   const household = await prisma.household.findFirst({
