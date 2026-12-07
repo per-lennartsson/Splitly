@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import type { Locale } from "@/lib/i18n/translations";
 
 const STORAGE_KEY = "splitly-locale";
@@ -12,7 +12,7 @@ function detectBrowserLocale(): Locale {
 }
 
 /**
- * Locale for logged-out pages (login/signup): persisted in localStorage,
+ * Locale for logged-out pages (login, guest claim): persisted in localStorage,
  * defaulting to the browser's language. Once a user logs in, their saved
  * account preference (session.user.locale) takes over everywhere else.
  */
@@ -34,6 +34,6 @@ export function usePreAuthLocale(): [Locale, (locale: Locale) => void] {
 
 /** Locale for logged-in pages that are client components (no server-fetched session prop). */
 export function useSessionLocale(): Locale {
-  const { data } = useSession();
-  return (data?.user?.locale as Locale) ?? "en";
+  const { data } = authClient.useSession();
+  return data?.user?.locale === "sv" ? "sv" : "en";
 }

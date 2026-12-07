@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import clsx from "clsx";
 import { currencySymbol, formatMoney, type CurrencyCode } from "@/lib/currency";
 import { intlLocale, type Locale } from "@/lib/i18n/translations";
@@ -42,7 +42,7 @@ export function QuickAddExpenseSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const symbol = currencySymbol(currency, intlLocale(locale));
 
   const [title, setTitle] = useState("");

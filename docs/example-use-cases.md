@@ -11,7 +11,7 @@ docker compose -f docker-compose.dev.yml up
 docker compose -f docker-compose.dev.yml run --rm app npm run seed
 ```
 
-The seed script prints invite codes and logs. All demo users share the password `demo12345`:
+The seed script prints invite codes and logs. Sign-in goes through Authentik, so to log in as a demo user you need an Authentik user with the same email (see "Signing in locally" in [deploy.md](deploy.md)):
 - `alice@splitly.demo`, `bob@splitly.demo`, `charlie@splitly.demo`
 
 Re-running `npm run seed` is safe — it clears out prior `@splitly.demo` data first and recreates it.

@@ -1,10 +1,8 @@
 import { randomUUID } from "crypto";
-import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
 import { ensureTemplateGenerated } from "../src/lib/recurring-generator";
 
 const DEMO_DOMAIN = "splitly.demo";
-const DEMO_PASSWORD = "demo12345";
 
 function monthsAgo(n: number): string {
   const now = new Date();
@@ -26,20 +24,18 @@ async function clearPriorDemoData() {
 }
 
 async function createDemoUser(name: string) {
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  // emailVerified lets an Authentik user with the same email link to this row.
   return prisma.user.create({
-    data: { email: `${name.toLowerCase()}@${DEMO_DOMAIN}`, passwordHash, name },
+    data: { email: `${name.toLowerCase()}@${DEMO_DOMAIN}`, name, emailVerified: true },
   });
 }
 
 async function createDemoGuest(name: string, label: string) {
   // Mirrors the shape created by POST /api/households/[id]/members/guests:
   // a placeholder User that can never log in, tied to a household like any other member.
-  const passwordHash = await bcrypt.hash(randomUUID(), 10);
   return prisma.user.create({
     data: {
       email: `${label}-${randomUUID()}@${DEMO_DOMAIN}.invalid`,
-      passwordHash,
       name,
       isPlaceholder: true,
     },
@@ -172,7 +168,7 @@ async function main() {
   });
 
   console.log("\nSeeded demo data:");
-  console.log(`  Login (password "${DEMO_PASSWORD}" for all): ${alice.email}, ${bob.email}, ${charlie.email}`);
+  console.log(`  Sign in via Authentik users with these emails: ${alice.email}, ${bob.email}, ${charlie.email}`);
   console.log(`  Demo Household (Recurring) invite code: ${recurringHousehold.inviteCode}`);
   console.log(`  Demo Trip (Event) invite code: ${eventHousehold.inviteCode}`);
   console.log(`  Groceries expense id (Recurring household): ${groceries.id}`);

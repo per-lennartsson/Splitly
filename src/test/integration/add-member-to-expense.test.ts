@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
+vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 
 import { POST as createHousehold } from "@/app/api/households/route";
 import { POST as joinHousehold } from "@/app/api/households/join/route";

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { claimGuest, getClaimPreview, GuestClaimError } from "@/lib/guest-claim-service";
 
 function errorResponse(e: GuestClaimError) {
@@ -23,7 +22,7 @@ export async function GET(_req: Request, { params: paramsPromise }: { params: Pr
 /** Logged-in: merges the guest into the caller's account and consumes the link. */
 export async function POST(_req: Request, { params: paramsPromise }: { params: Promise<{ token: string }> }) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

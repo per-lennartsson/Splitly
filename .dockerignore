@@ -4,7 +4,8 @@ out
 build
 dist
 .env
-.env.local
+.env.*
+!.env.example
 *.log
 .git
 .DS_Store

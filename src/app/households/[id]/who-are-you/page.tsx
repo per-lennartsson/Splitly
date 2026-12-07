@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { listSelfClaimableGuests } from "@/lib/guest-claim-service";
 import { GuestPicker } from "@/components/guest-picker";
@@ -8,7 +7,7 @@ import { GuestPicker } from "@/components/guest-picker";
 /** Shown right after joining an event group with the code, when it already has guests. */
 export default async function WhoAreYouPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) redirect("/login");
 
   const guests = await listSelfClaimableGuests(params.id, session.user.id);

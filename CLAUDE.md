@@ -29,15 +29,16 @@ docker compose -f docker-compose.dev.yml run --rm app npm run lint
 docker compose -f docker-compose.dev.yml run --rm app npx vitest run                  # all tests
 docker compose -f docker-compose.dev.yml run --rm app npx vitest run src/lib/balance-engine.test.ts  # single file
 
-# Production-style build/run (uses the real multi-stage Dockerfile)
-docker compose -f docker-compose.yml up -d --build
+# Production-style build, then run (see docs/deploy.md)
+docker compose -f docker-compose.build.yml build   # builds splitly-app:latest, needs no env
+docker compose -f docker-compose.yml up -d
 ```
 
 **Only two services exist in dev/prod compose**: `app` and `db`. `db` is Postgres 16; `app`'s entrypoint (`docker/entrypoint.sh`) runs `prisma migrate deploy` automatically before starting the server — migrations never need a separate manual step in normal operation.
 
 ### The NODE_ENV build gotcha
 
-`docker-compose.dev.yml` sets `NODE_ENV=development` for the `app` service (needed for `next dev`). If you ever need to run a **production** `next build` through the dev container/image (e.g. to debug a build-only issue), you must override it — `docker compose -f docker-compose.dev.yml run --rm -e NODE_ENV=production app npm run build` — otherwise the build enters a broken hybrid dev/prod state and fails with a cryptic `<Html> should not be imported outside of pages/_document` error on `/404`/`/500` prerendering. This is not a real bug in the app; it's purely an artifact of the env mismatch. The actual multi-stage `Dockerfile` never sets `NODE_ENV` in the builder stage, so `docker compose -f docker-compose.yml build` is unaffected.
+`docker-compose.dev.yml` sets `NODE_ENV=development` for the `app` service (needed for `next dev`). If you ever need to run a **production** `next build` through the dev container/image (e.g. to debug a build-only issue), you must override it — `docker compose -f docker-compose.dev.yml run --rm -e NODE_ENV=production app npm run build` — otherwise the build enters a broken hybrid dev/prod state and fails with a cryptic `<Html> should not be imported outside of pages/_document` error on `/404`/`/500` prerendering. This is not a real bug in the app; it's purely an artifact of the env mismatch. The actual multi-stage `Dockerfile` never sets `NODE_ENV` in the builder stage, so `docker compose -f docker-compose.build.yml build` is unaffected.
 
 ## Architecture
 
@@ -63,16 +64,27 @@ Editing or pausing a `RecurringExpense` template only affects future generation/
 
 `Expense.deletedAt` — never hard-delete. All balance/list queries filter `deletedAt: null` explicitly; there's no global Prisma middleware doing this, so any new query against `Expense` must add the filter itself.
 
-### Auth/session carries `locale`; household carries `currency`
+### Authentication: Better Auth + Authentik (OIDC)
 
-- `User.locale` (`en`/`sv`) is threaded through NextAuth's JWT/session (`src/lib/auth.ts`, `src/types/next-auth.d.ts`). Server components get it via `getServerSession`; client-only routes (login/signup, pre-auth) use `usePreAuthLocale()` (localStorage + browser-language detection); other client components use `useSessionLocale()`. Changing locale in `/account` calls `next-auth`'s `update()` to refresh the JWT without a full re-login.
+- There are no passwords in this app. `src/lib/auth.ts` configures Better Auth with a single `genericOAuth` provider, `authentik` (the id is part of the registered redirect URI, `/api/auth/callback/authentik`). Sessions are database rows (`sessions`); `accounts` links a user to their Authentik subject; users are matched to existing rows by email.
+- Server code calls `getSession()` from `src/lib/session.ts` (returns `{ user: { id, email, name, locale } }` or null). For pages, `src/middleware.ts` only checks that a session cookie *exists* and redirects to `/login?next=...` (built from `BETTER_AUTH_URL`); that is not a security boundary. Every protected page and API route must call `getSession()` itself.
+- CSRF: `src/middleware.ts` refuses (403) every non-GET/HEAD/OPTIONS request to `/api/*` except `/api/auth/*` unless it comes from the exact origin of `BETTER_AUTH_URL` (sibling subdomains are same-site, so `SameSite=Lax` is not enough). Keep the matcher covering all of `/api`, and never change state in a GET handler.
+- Over https the auth cookies are `__Host-` prefixed (`src/lib/auth-cookie.ts`, shared with the middleware); over http they keep Better Auth's default names.
+- `docker/entrypoint.sh` refuses to start with missing auth configuration.
+- Client code uses `authClient` (`src/lib/auth-client.ts`); start a login with `signInWithAuthentik(next, locale)`, passing `next` through `safeNextPath`.
+- Rules enforced in `src/lib/auth.ts`, keep them: an unverified Authentik email is refused everywhere (`user.validateUserInfo`; Authentik is not a `trustedProviders` entry, so Better Auth also checks it when linking); guests (`isPlaceholder`) can never get a session or linked account; `locale` and `isPlaceholder` are `input: false`.
+- `users.password_hash` is a nullable leftover from the old password login, kept for rollback. Nothing reads it.
+
+### Session carries `locale`; household carries `currency`
+
+- `User.locale` (`en`/`sv`) is part of the session. Server components get it via `getSession()`; pre-auth pages (login, guest claim) use `usePreAuthLocale()` (localStorage + browser-language detection); other client components use `useSessionLocale()`. Changing locale in `/account` goes through `PATCH /api/account`, then `refetch()` on the client session. A new user gets the language chosen on the login page (`src/lib/i18n/preferred-locale.ts`).
 - `Household.currency` (`USD`/`SEK`) is set at household creation and is **not** part of the user session — it's fetched per-household and passed down as a prop wherever money is rendered.
 - i18n is a hand-rolled dictionary (`src/lib/i18n/translations.ts`, keyed `en`/`sv`) with a dot-path `t(locale, "namespace.key", params)` lookup (`src/lib/i18n/t.ts`) — no external i18n library. Both `en` and `sv` dictionaries must stay structurally identical (`sv` is typed as `typeof en`). Money formatting (`src/lib/currency.ts: formatMoney`/`currencySymbol`) uses `Intl.NumberFormat` with the currency's code but the *user's* locale for number conventions (so a Swedish user viewing a USD household still sees Swedish digit-grouping).
 - Note: only static UI chrome is translated. Dynamic server-side validation/error message *strings* (e.g. "Split percentages must sum to 100%") are currently English-only regardless of locale.
 
 ### Household access control
 
-`src/lib/household-access.ts` (`requireMembership`, `requireAdmin`) is the single gate every `/api/households/[id]/...` route calls before touching data — membership is `HouseholdMember` with `leftAt: null`; roles are `ADMIN`/`MEMBER`. There's no middleware-level authorization for these routes beyond session presence (`src/middleware.ts` only gates route access, not per-resource permission) — each route handler must call `requireMembership`/`requireAdmin` itself.
+`src/lib/household-access.ts` (`requireMembership`, `requireAdmin`) is the single gate every `/api/households/[id]/...` route calls before touching data — membership is `HouseholdMember` with `leftAt: null`; roles are `ADMIN`/`MEMBER`. There's no middleware-level authorization for these routes at all (`src/middleware.ts` only checks the request origin on `/api`) — each route handler must call `getSession()` and then `requireMembership`/`requireAdmin` itself.
 
 ### Business-rule validation lives in `*-service.ts` files, not routes or the DB
 
